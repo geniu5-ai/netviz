@@ -7,6 +7,7 @@ import {
   useState,
 } from "react";
 import { createPortal } from "react-dom";
+import { CollapseButton } from "./sidebar";
 import { useShallow } from "zustand/react/shallow";
 import {
   AlignCenter,
@@ -211,7 +212,15 @@ const NODE_TYPE_LABEL: Record<string, string> = {
   code: "Code",
 };
 
+const INSPECTOR_COLLAPSED_KEY = "netviz.inspector.collapsed";
+
 export function Inspector() {
+  const [collapsed, setCollapsed] = useState(
+    () => localStorage.getItem(INSPECTOR_COLLAPSED_KEY) === "1"
+  );
+  useEffect(() => {
+    localStorage.setItem(INSPECTOR_COLLAPSED_KEY, collapsed ? "1" : "0");
+  }, [collapsed]);
   const workMode = useFlowStore((s) => s.workMode);
   const selectedProjection = useFlowStore(
     useShallow((s) => {
@@ -231,10 +240,29 @@ export function Inspector() {
     (s) => s.animationPathDraft !== null
   );
 
+  if (collapsed) {
+    return (
+      <aside className="flex h-full w-10 shrink-0 flex-col items-center border-l border-border bg-background pt-3">
+        <CollapseButton
+          collapsed
+          side="right"
+          onClick={() => setCollapsed(false)}
+        />
+      </aside>
+    );
+  }
+
   if (workMode === "animation" || workMode === "video") {
     const isVideo = workMode === "video";
     return (
-      <aside className="flex h-full w-72 shrink-0 flex-col border-l border-border bg-background">
+      <aside className="relative flex h-full w-72 shrink-0 flex-col border-l border-border bg-background">
+        <div className="absolute right-2 top-2 z-10">
+          <CollapseButton
+            collapsed={false}
+            side="right"
+            onClick={() => setCollapsed(true)}
+          />
+        </div>
         <div className="border-b border-border px-4 py-3">
           <p className="text-[13px] font-semibold text-foreground">
             {isVideo ? "Video" : "Animation"}
@@ -278,7 +306,14 @@ export function Inspector() {
   }
 
   return (
-    <aside className="flex h-full w-72 shrink-0 flex-col border-l border-border bg-background">
+    <aside className="relative flex h-full w-72 shrink-0 flex-col border-l border-border bg-background">
+      <div className="absolute right-2 top-2 z-10">
+        <CollapseButton
+          collapsed={false}
+          side="right"
+          onClick={() => setCollapsed(true)}
+        />
+      </div>
       {selectedNode ? (
         <div className="flex-1 overflow-y-auto pb-4">
           <div className="border-b border-border px-4 py-3">
