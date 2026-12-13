@@ -15,7 +15,17 @@ import type {
 const DEFAULT_SCENARIO_DURATION_MS = 4_000;
 const DEFAULT_CLIP_DURATION_MS = 1_200;
 
-const randomId: AnimationIdFactory = () => globalThis.crypto.randomUUID();
+const randomId: AnimationIdFactory = () => {
+  const c = globalThis.crypto;
+  if (c && typeof c.randomUUID === "function") return c.randomUUID();
+  // randomUUID só existe em contexto seguro (HTTPS ou localhost); em HTTP puro usa getRandomValues.
+  const b = new Uint8Array(16);
+  c.getRandomValues(b);
+  b[6] = (b[6] & 0x0f) | 0x40;
+  b[8] = (b[8] & 0x3f) | 0x80;
+  const h = Array.from(b, (x) => x.toString(16).padStart(2, "0")).join("");
+  return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
+};
 
 export interface CreateScenarioOptions {
   id?: string;

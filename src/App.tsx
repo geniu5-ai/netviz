@@ -77,9 +77,8 @@ export default function App() {
       if (!mod) return;
       const key = e.key.toLowerCase();
       if (key === "c") {
-        const ids = useFlowStore
-          .getState()
-          .nodes.filter((n) => n.selected)
+        const ids = Array.from(useFlowStore.getState().nodes)
+          .filter((n) => n.selected)
           .map((n) => n.id);
         if (ids.length === 0) return;
         clipboardRef.current = { ids, pasteCount: 0 };
