@@ -5,12 +5,33 @@ import { Input } from "@/ui/input";
 import { LayersPanel } from "./layers-panel";
 import { cn } from "@/lib/utils";
 
+const SIDEBAR_COLLAPSED_KEY = "netviz.sidebar.collapsed";
+
 export function Sidebar() {
   const [query, setQuery] = useState("");
+  const [collapsed, setCollapsed] = useState(
+    () => localStorage.getItem(SIDEBAR_COLLAPSED_KEY) === "1"
+  );
+  useEffect(() => {
+    localStorage.setItem(SIDEBAR_COLLAPSED_KEY, collapsed ? "1" : "0");
+  }, [collapsed]);
+
+  if (collapsed) {
+    return (
+      <aside className="flex h-full w-10 shrink-0 flex-col items-center border-r border-border bg-background pt-3">
+        <CollapseButton
+          collapsed
+          side="left"
+          onClick={() => setCollapsed(false)}
+        />
+      </aside>
+    );
+  }
+
   return (
     <aside className="flex h-full w-64 shrink-0 flex-col border-r border-border bg-background">
-      <div className="px-3 pb-1 pt-3">
-        <div className="relative">
+      <div className="flex items-center gap-1 px-3 pb-1 pt-3">
+        <div className="relative min-w-0 flex-1">
           <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground/70" />
           <Input
             value={query}
@@ -19,6 +40,11 @@ export function Sidebar() {
             className="pl-8"
           />
         </div>
+        <CollapseButton
+          collapsed={false}
+          side="left"
+          onClick={() => setCollapsed(true)}
+        />
       </div>
       <PagesSection query={query} />
       <div className="mx-3 h-px shrink-0 bg-border" />
@@ -26,6 +52,44 @@ export function Sidebar() {
         <LayersPanel query={query} />
       </div>
     </aside>
+  );
+}
+
+export function CollapseButton({
+  collapsed,
+  side,
+  onClick,
+}: {
+  collapsed: boolean;
+  side: "left" | "right";
+  onClick: () => void;
+}) {
+  const label = collapsed ? "Expandir painel" : "Recolher painel";
+  // Seta aponta para onde o painel vai: esquerda recolhe para a esquerda.
+  const pointsLeft = (side === "left") !== collapsed;
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      title={label}
+      aria-label={label}
+      className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+    >
+      <svg
+        viewBox="0 0 24 24"
+        className="h-3.5 w-3.5"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth={2}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        aria-hidden="true"
+      >
+        <rect x="3" y="3" width="18" height="18" rx="2" />
+        <path d="M9 3v18" />
+        <path d={pointsLeft ? "m16 10-2 2 2 2" : "m14 10 2 2-2 2"} />
+      </svg>
+    </button>
   );
 }
 
