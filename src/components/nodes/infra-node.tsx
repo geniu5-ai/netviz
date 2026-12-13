@@ -1,4 +1,4 @@
-import { memo } from "react";
+import { memo, useRef, useState } from "react";
 import {
   Handle,
   Position,
@@ -31,6 +31,27 @@ function InfraNodeComponent({ id, data, selected }: NodeProps<InfraNode>) {
   const textAlign = data.textAlign ?? (isCard ? "center" : "left");
   const customIcon = data.customIcon;
   const isCircle = data.shape === "circle";
+
+  const updateNodeData = useFlowStore((s) => s.updateNodeData);
+  const [editingSub, setEditingSub] = useState(false);
+  const [subDraft, setSubDraft] = useState("");
+  const cancelRef = useRef(false);
+
+  const startEdit = (e: React.MouseEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    cancelRef.current = false;
+    setSubDraft(data.subtitle ?? "");
+    setEditingSub(true);
+  };
+
+  const commitSub = () => {
+    setEditingSub(false);
+    if (cancelRef.current) return;
+    if (subDraft !== (data.subtitle ?? "")) {
+      updateNodeData(id, { subtitle: subDraft });
+    }
+  };
 
   const titleStyle = data.titleColor ? { color: data.titleColor } : undefined;
   const subtitleStyle = data.subtitleColor
@@ -90,14 +111,40 @@ function InfraNodeComponent({ id, data, selected }: NodeProps<InfraNode>) {
       >
         {data.label || block.label}
       </span>
-      {data.subtitle ? (
+      {editingSub ? (
+        <textarea
+          autoFocus
+          aria-label="Editar texto do card"
+          value={subDraft}
+          rows={Math.max(2, subDraft.split("\n").length)}
+          onChange={(e) => setSubDraft(e.target.value)}
+          onBlur={commitSub}
+          onMouseDown={(e) => e.stopPropagation()}
+          onKeyDown={(e) => {
+            e.stopPropagation();
+            if (e.key === "Escape") {
+              cancelRef.current = true;
+              e.currentTarget.blur();
+            }
+          }}
+          className="nodrag nowheel w-full min-w-[12rem] resize-none rounded bg-transparent text-xs text-muted-foreground outline-none ring-1 ring-ring"
+        />
+      ) : data.subtitle ? (
         <span
-          className="truncate text-xs text-muted-foreground"
+          className="whitespace-pre-line text-xs text-muted-foreground"
           style={subtitleStyle}
+          onDoubleClick={startEdit}
         >
           {data.subtitle}
         </span>
-      ) : null}
+      ) : (
+        <span
+          className="text-xs italic text-muted-foreground/60"
+          onDoubleClick={startEdit}
+        >
+          Clique com o botão direito para escrever
+        </span>
+      )}
     </div>
   );
 
@@ -118,6 +165,7 @@ function InfraNodeComponent({ id, data, selected }: NodeProps<InfraNode>) {
           ? "bg-transparent"
           : "infra-card rounded-xl border border-border bg-card shadow-sm hover:shadow-md"
       )}
+      onContextMenu={startEdit}
       style={{
         ...(!isCircle && data.bgColor ? { backgroundColor: data.bgColor } : {}),
         ...(!isCircle && data.borderColor ? { borderColor: data.borderColor } : {}),
