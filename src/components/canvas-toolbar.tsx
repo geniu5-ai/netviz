@@ -3,12 +3,15 @@ import {
   ArrowRight,
   Circle,
   Hand,
+  Minus,
+  Plus,
   Pointer,
   Shapes,
   Square,
   Type,
 } from "@/ui/icons";
-import { useReactFlow } from "@xyflow/react";
+import { useReactFlow, useStore } from "@xyflow/react";
+import { useFlowStore } from "@/store/flow-store";
 import { BlocksFlyout } from "./blocks-flyout";
 import { cn } from "@/lib/utils";
 
@@ -42,6 +45,57 @@ const TOOL_KEYS: Record<string, CanvasTool> = {
   t: "text",
 };
 
+function IconButton({
+  title,
+  onClick,
+  children,
+}: {
+  title: string;
+  onClick: () => void;
+  children: React.ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      title={title}
+      aria-label={title}
+      className="flex h-8 w-8 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+    >
+      {children}
+    </button>
+  );
+}
+
+const svgProps = {
+  width: 16,
+  height: 16,
+  viewBox: "0 0 24 24",
+  fill: "none",
+  stroke: "currentColor",
+  strokeWidth: 2,
+  strokeLinecap: "round" as const,
+  strokeLinejoin: "round" as const,
+};
+
+function UndoIcon() {
+  return (
+    <svg {...svgProps}>
+      <path d="M9 14 4 9l5-5" />
+      <path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11" />
+    </svg>
+  );
+}
+
+function RedoIcon() {
+  return (
+    <svg {...svgProps}>
+      <path d="m15 14 5-5-5-5" />
+      <path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13" />
+    </svg>
+  );
+}
+
 export function CanvasToolbar({
   tool,
   onToolChange,
@@ -51,7 +105,8 @@ export function CanvasToolbar({
 }) {
   const [blocksOpen, setBlocksOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
-  const { fitView, zoomTo } = useReactFlow();
+  const { fitView, zoomTo, zoomIn, zoomOut } = useReactFlow();
+  const zoom = useStore((s) => s.transform[2]);
 
   useEffect(() => {
     if (!blocksOpen) return;
@@ -109,6 +164,19 @@ export function CanvasToolbar({
         </div>
       )}
       <div className="pointer-events-auto flex items-center gap-0.5 rounded-xl border border-border/60 bg-popover p-1 shadow-xl">
+        <IconButton
+          title="Desfazer"
+          onClick={() => useFlowStore.temporal.getState().undo()}
+        >
+          <UndoIcon />
+        </IconButton>
+        <IconButton
+          title="Refazer"
+          onClick={() => useFlowStore.temporal.getState().redo()}
+        >
+          <RedoIcon />
+        </IconButton>
+        <div className="mx-1 h-5 w-px bg-border" />
         {TOOLS.map((t) => {
           const Ic = t.icon;
           const active = tool === t.id;
@@ -147,6 +215,27 @@ export function CanvasToolbar({
         >
           <Shapes className="h-4 w-4" />
         </button>
+        <div className="mx-1 h-5 w-px bg-border" />
+        <IconButton
+          title="Diminuir zoom"
+          onClick={() => zoomOut({ duration: 150 })}
+        >
+          <Minus className="h-4 w-4" />
+        </IconButton>
+        <button
+          type="button"
+          title="Ajustar à tela"
+          onClick={() => fitView({ padding: 0.4, duration: 200 })}
+          className="h-8 min-w-[3.25rem] rounded-lg px-1 text-xs tabular-nums text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+        >
+          {Math.round(zoom * 100)}%
+        </button>
+        <IconButton
+          title="Aumentar zoom"
+          onClick={() => zoomIn({ duration: 150 })}
+        >
+          <Plus className="h-4 w-4" />
+        </IconButton>
       </div>
     </div>
   );
