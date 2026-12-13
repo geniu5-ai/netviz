@@ -35,6 +35,8 @@ import {
 } from "@/store/flow-store";
 import { ACCENT_CLASSES, CORE_BLOCKS } from "@/blocks/registry";
 import { InfraNodeView } from "./nodes/infra-node";
+import { ColumnNodeView } from "./nodes/column-node";
+import { absPos } from "@/lib/columns";
 import { ShapeNodeView } from "./nodes/shape-node";
 import { TextNodeView } from "./nodes/text-node";
 import { StepNodeView } from "./nodes/step-node";
@@ -69,6 +71,7 @@ const nodeTypes: NodeTypes = {
   line: LineNodeView,
   image: ImageNodeView,
   code: CodeNodeView,
+  column: ColumnNodeView,
 };
 const edgeTypes: EdgeTypes = { labeled: LabeledEdge };
 
@@ -832,8 +835,53 @@ function CanvasInner() {
     return () => window.removeEventListener("keydown", cancelOnEscape);
   }, [cancelAnimationPath, isPickingAnimationPath]);
 
+  const handleNodeDragStop = useCallback(
+    (_: unknown, node: AppNode) => {
+      if (node.type === "column") return;
+      const st = useFlowStore.getState();
+      const byId = new Map(st.nodes.map((n) => [n.id, n] as const));
+      const me = byId.get(node.id);
+      if (!me) return;
+      const a = absPos(me, byId);
+      const cx = a.x + (me.width ?? 220) / 2;
+      const cy = a.y + (me.height ?? 72) / 2;
+      // Entre as colunas que contêm o ponto, vence a menor (a faixa mais interna).
+      const hits = st.nodes
+        .filter((n) => {
+          if (n.type !== "column") return false;
+          const p = absPos(n, byId);
+          const w = n.width ?? (n.style?.width as number) ?? 0;
+          const h = n.height ?? (n.style?.height as number) ?? 0;
+          return cx >= p.x && cx <= p.x + w && cy >= p.y && cy <= p.y + h;
+        })
+        .sort((a, b) => {
+          const area = (n: AppNode) =>
+            ((n.width ?? (n.style?.width as number) ?? 0) *
+              (n.height ?? (n.style?.height as number) ?? 0));
+          return area(a) - area(b);
+        });
+      const target = hits[0];
+      if (target) {
+        if (me.parentId !== target.id) st.attachNodeToColumn(node.id, target.id);
+      } else if (me.parentId) {
+        st.detachNodeFromColumn(node.id);
+      }
+    },
+    []
+  );
+
   const handleNodesChange = useCallback(
     (changes: NodeChange<AppNode>[]) => {
+      const removes = changes.filter((c) => c.type === "remove");
+      if (removes.length > 0) {
+        const cur = useFlowStore.getState().nodes;
+        for (const r of removes) {
+          if (cur.find((n) => n.id === r.id)?.type === "column") {
+            useFlowStore.getState().detachChildrenOf(r.id);
+          }
+        }
+        queueMicrotask(() => useFlowStore.getState().relayoutColumns());
+      }
       if (!showSmartGuides) {
         activeSnaps.current.clear();
         onNodesChange(changes);
@@ -1135,7 +1183,10 @@ function CanvasInner() {
       <ReactFlow
         nodes={displayNodes}
         edges={displayEdges}
+        minZoom={0.05}
+        maxZoom={4}
         onNodesChange={isPlaybackOnly ? undefined : handleNodesChange}
+        onNodeDragStop={isPlaybackOnly ? undefined : handleNodeDragStop}
         onNodeClick={
           isPickingAnimationPath
             ? (_, node) => appendAnimationPathNode(node.id)

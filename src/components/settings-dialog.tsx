@@ -32,6 +32,9 @@ const TAB_TITLES: Record<TabId, string> = {
 export type SettingsActions = {
   onShare: () => void;
   onSave: () => void;
+  saveFolderName: string | null;
+  onChooseSaveFolder: () => void;
+  onSaveToFolder: () => void;
   onExportPng: () => void;
   onExportSvg: () => void;
   onImport: () => void;
@@ -259,6 +262,28 @@ export function SettingsDialog({
                     <Button variant="outline" size="sm" onClick={run(actions.onSave)}>
                       Save
                     </Button>
+                  </SettingsRow>
+                  <SettingsRow
+                    label="Save to folder"
+                    description={
+                      actions.saveFolderName
+                        ? `Pasta: ${actions.saveFolderName}`
+                        : "Escolha uma pasta local para salvar o projeto."
+                    }
+                  >
+                    <div className="flex gap-1.5">
+                      <Button variant="outline" size="sm" onClick={run(actions.onChooseSaveFolder)}>
+                        Escolher
+                      </Button>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        disabled={!actions.saveFolderName}
+                        onClick={run(actions.onSaveToFolder)}
+                      >
+                        Salvar
+                      </Button>
+                    </div>
                   </SettingsRow>
                   <SettingsRow
                     label="Export image"

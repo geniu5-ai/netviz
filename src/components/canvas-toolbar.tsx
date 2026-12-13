@@ -104,8 +104,12 @@ export function CanvasToolbar({
   onToolChange: (t: CanvasTool) => void;
 }) {
   const [blocksOpen, setBlocksOpen] = useState(false);
+  const [listOpen, setListOpen] = useState(false);
+  const nodes = useFlowStore((s) => s.nodes);
+  const selectNodes = useFlowStore((s) => s.selectNodes);
   const rootRef = useRef<HTMLDivElement>(null);
-  const { fitView, zoomTo, zoomIn, zoomOut } = useReactFlow();
+  const { fitView, zoomTo, zoomIn, zoomOut, screenToFlowPosition } = useReactFlow();
+  const addColumn = useFlowStore((s) => s.addColumn);
   const zoom = useStore((s) => s.transform[2]);
 
   useEffect(() => {
@@ -163,6 +167,57 @@ export function CanvasToolbar({
           <BlocksFlyout onAdded={() => setBlocksOpen(false)} />
         </div>
       )}
+      {listOpen && (
+        <div className="pointer-events-auto absolute bottom-full left-1/2 mb-2 flex max-h-[60vh] w-[30rem] -translate-x-1/2 flex-col overflow-hidden rounded-xl border border-border/60 bg-popover shadow-xl">
+          <div className="flex items-center justify-between border-b border-border/60 px-3 py-2 text-xs font-semibold">
+            <span>Itens do canvas ({nodes.length})</span>
+            <button
+              type="button"
+              onClick={() => setListOpen(false)}
+              className="text-muted-foreground hover:text-foreground"
+              aria-label="Fechar lista"
+            >
+              ×
+            </button>
+          </div>
+          <div className="overflow-auto">
+            <table className="w-full text-left text-xs">
+              <thead className="sticky top-0 bg-popover text-muted-foreground">
+                <tr>
+                  <th className="px-3 py-1.5 font-medium">Nome</th>
+                  <th className="px-3 py-1.5 font-medium">Texto</th>
+                  <th className="px-3 py-1.5 font-medium">X</th>
+                  <th className="px-3 py-1.5 font-medium">Y</th>
+                </tr>
+              </thead>
+              <tbody>
+                {nodes.map((n) => {
+                  const d = n.data as Record<string, unknown>;
+                  const nome = String(d.label ?? d.text ?? n.id);
+                  const texto = String(d.subtitle ?? d.text ?? "");
+                  return (
+                    <tr
+                      key={n.id}
+                      onClick={() => {
+                        selectNodes([n.id]);
+                        fitView({ nodes: [{ id: n.id }], duration: 300, padding: 0.6 });
+                      }}
+                      className="cursor-pointer border-t border-border/40 hover:bg-muted"
+                    >
+                      <td className="px-3 py-1.5 text-foreground">{nome}</td>
+                      <td className="max-w-[14rem] truncate px-3 py-1.5 text-muted-foreground">
+                        {texto.split("\n")[0]}
+                      </td>
+                      <td className="px-3 py-1.5 tabular-nums">{Math.round(n.position.x)}</td>
+                      <td className="px-3 py-1.5 tabular-nums">{Math.round(n.position.y)}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
       <div className="pointer-events-auto flex items-center gap-0.5 rounded-xl border border-border/60 bg-popover p-1 shadow-xl">
         <IconButton
           title="Desfazer"
@@ -215,6 +270,42 @@ export function CanvasToolbar({
         >
           <Shapes className="h-4 w-4" />
         </button>
+        <div className="mx-1 h-5 w-px bg-border" />
+        <IconButton
+          title="Listar todos os itens"
+          onClick={() => setListOpen((o) => !o)}
+        >
+          <svg {...svgProps}>
+            <path d="M8 6h13M8 12h13M8 18h13" />
+            <path d="M3 6h.01M3 12h.01M3 18h.01" />
+          </svg>
+        </IconButton>
+        <IconButton
+          title="Adicionar coluna (agrupa cards em sequência)"
+          onClick={() =>
+            addColumn(
+              screenToFlowPosition({
+                x: window.innerWidth / 2,
+                y: window.innerHeight / 2 - 120,
+              })
+            )
+          }
+        >
+          <svg {...svgProps}>
+            <rect x="5" y="3" width="14" height="18" rx="2" />
+            <path d="M5 9h14M5 15h14" />
+          </svg>
+        </IconButton>
+        <IconButton
+          title="Ajustar todos os cards à tela"
+          onClick={() =>
+            fitView({ padding: 0.08, duration: 300, includeHiddenNodes: false })
+          }
+        >
+          <svg {...svgProps}>
+            <path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" />
+          </svg>
+        </IconButton>
         <div className="mx-1 h-5 w-px bg-border" />
         <IconButton
           title="Diminuir zoom"

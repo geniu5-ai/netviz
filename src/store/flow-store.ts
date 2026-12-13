@@ -7,6 +7,11 @@ import {
 import { temporal } from "zundo";
 import { get as idbGet, set as idbSet, del as idbDel } from "idb-keyval";
 import {
+  attachNodeToColumnNodes,
+  detachNodeNodes,
+  layoutColumns,
+} from "@/lib/columns";
+import {
   applyEdgeChanges,
   applyNodeChanges,
   addEdge,
@@ -110,6 +115,9 @@ export type InfraNodeData = WithGroup &
   };
 export type InfraNode = Node<InfraNodeData, "infra">;
 
+export type ColumnNodeData = WithGroup & { title: string };
+export type ColumnNode = Node<ColumnNodeData, "column">;
+
 export type ShapeKind = "rectangle" | "circle";
 export type BorderStyle = "solid" | "dashed" | "dotted";
 export type ShapeNodeData = WithGroup &
@@ -200,6 +208,7 @@ export type CodeNodeData = WithGroup &
 export type CodeNode = Node<CodeNodeData, "code">;
 
 export type AppNode =
+  | ColumnNode
   | InfraNode
   | ShapeNode
   | TextNode
@@ -338,6 +347,12 @@ type FlowState = Snapshot & {
   onEdgesChange: OnEdgesChange<LabeledEdge>;
   onConnect: OnConnect;
   addInfraNode: (block: BlockDef, position: { x: number; y: number }) => string;
+  addColumn: (position: { x: number; y: number }) => string;
+  addLane: (groupId: string) => string;
+  attachNodeToColumn: (nodeId: string, columnId: string) => void;
+  detachNodeFromColumn: (nodeId: string) => void;
+  detachChildrenOf: (columnId: string) => void;
+  relayoutColumns: () => void;
   addShapeNode: (
     shape: ShapeKind,
     position: { x: number; y: number },
@@ -1333,6 +1348,74 @@ export const useFlowStore = create<FlowState>()(
       ) as LabeledEdge[],
     })),
 
+  addColumn: (position) => {
+    const id = nextNodeId();
+    set((s) => {
+      const r = layoutColumns(
+        [
+          ...s.nodes,
+          {
+            id,
+            type: "column",
+            position,
+            style: { width: 252, height: 140 },
+            zIndex: -1,
+            data: { title: "Coluna" },
+          } as unknown as AppNode,
+        ],
+        s.edges
+      );
+      return { nodes: r.nodes, edges: r.edges };
+    });
+    return id;
+  },
+  addLane: (groupId) => {
+    const id = nextNodeId();
+    set((s) => {
+      const r = layoutColumns(
+        [
+          ...s.nodes,
+          {
+            id,
+            type: "column",
+            parentId: groupId,
+            extent: "parent",
+            position: { x: 0, y: 0 },
+            style: { width: 252, height: 140 },
+            zIndex: -1,
+            data: { title: "Coluna" },
+          } as unknown as AppNode,
+        ],
+        s.edges
+      );
+      return { nodes: r.nodes, edges: r.edges };
+    });
+    return id;
+  },
+  attachNodeToColumn: (nodeId, columnId) =>
+    set((s) => {
+      const r = layoutColumns(
+        attachNodeToColumnNodes(s.nodes, nodeId, columnId),
+        s.edges
+      );
+      return { nodes: r.nodes, edges: r.edges };
+    }),
+  detachNodeFromColumn: (nodeId) =>
+    set((s) => {
+      const r = layoutColumns(detachNodeNodes(s.nodes, [nodeId]), s.edges);
+      return { nodes: r.nodes, edges: r.edges };
+    }),
+  detachChildrenOf: (columnId) =>
+    set((s) => {
+      const kids = s.nodes.filter((n) => n.parentId === columnId).map((n) => n.id);
+      const r = layoutColumns(detachNodeNodes(s.nodes, kids), s.edges);
+      return { nodes: r.nodes, edges: r.edges };
+    }),
+  relayoutColumns: () =>
+    set((s) => {
+      const r = layoutColumns(s.nodes, s.edges);
+      return { nodes: r.nodes, edges: r.edges };
+    }),
   addInfraNode: (block, position) => {
     const id = nextNodeId();
     set((s) => {

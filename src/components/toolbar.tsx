@@ -18,6 +18,12 @@ import {
   downloadSnapshot,
   readSnapshotFromFile,
 } from "@/lib/storage";
+import {
+  chooseSaveFolder,
+  folderSaveSupported,
+  getSaveFolder,
+  writeSnapshotToFolder,
+} from "@/lib/save-folder";
 import { cn } from "@/lib/utils";
 import {
   Dialog,
@@ -483,6 +489,35 @@ export function Toolbar() {
   const save = () =>
     setSaveDialog({ name: useFlowStore.getState().projectName });
 
+  const [saveFolderName, setSaveFolderName] = useState<string | null>(null);
+  useEffect(() => {
+    if (!folderSaveSupported()) return;
+    getSaveFolder().then((d) => setSaveFolderName(d?.name ?? null)).catch(() => {});
+  }, []);
+
+  const saveToFolder = async () => {
+    const s = useFlowStore.getState();
+    const snap = createFlowSnapshot({
+      projectName: s.projectName,
+      nodes: s.nodes,
+      edges: s.edges,
+      customBlocks: s.customBlocks,
+      groups: s.groups,
+      pages: s.pages,
+      activePageId: s.activePageId,
+      pageContents: s.pageContents,
+      scenarioDocument: s.scenarioDocument,
+      turbo: s.turbo,
+      turboColors: s.turboColors,
+    });
+    try {
+      await writeSnapshotToFolder(snap, s.projectName);
+    } catch (err) {
+      console.error("Falha ao salvar na pasta", err);
+      downloadSnapshot(snap, s.projectName);
+    }
+  };
+
   const doSave = (name: string) => {
     const s = useFlowStore.getState();
     downloadSnapshot(
@@ -546,6 +581,16 @@ export function Toolbar() {
         actions={{
           onShare: () => setShareOpen(true),
           onSave: save,
+          saveFolderName,
+          onChooseSaveFolder: async () => {
+            try {
+              const d = await chooseSaveFolder();
+              setSaveFolderName(d.name);
+            } catch {
+              /* usuário cancelou */
+            }
+          },
+          onSaveToFolder: saveToFolder,
           onExportPng: () => openExportDialog("png"),
           onExportSvg: () => openExportDialog("svg"),
           onImport: () => fileRef.current?.click(),
